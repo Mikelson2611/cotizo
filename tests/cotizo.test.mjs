@@ -13,7 +13,7 @@ import { Desk } from "../js/desk.js";
 
 const NETWORK_NAME = "cotizo";
 const BASE = "http://localhost:8080";
-const CALL_BUDGET = 16000;
+const CALL_BUDGET = 17000;
 
 const { App } = await import("../js/app.js");
 const { registerActions } = await import("../site-actions.js");
@@ -217,7 +217,8 @@ test("every manifest action is registered local-only, with a matching website_ t
   const loaded = await load();
   const reg = await registry();
   const names = reg.catalog(scope).map((e) => e.name).sort();
-  assert.deepEqual(names, [...loaded.manifest.actions.agentTools].sort());
+  // request_quote is bridge-only: other sites' customers call it, never this page's own assistant
+  assert.deepEqual(names, loaded.manifest.actions.agentTools.filter((n) => n !== "request_quote").sort());
   for (const e of reg.catalog(scope)) assert.ok(["read", "write", "irreversible"].includes(e.effect));
 });
 
@@ -336,20 +337,27 @@ test("the read state never contains another visitor's data and is plain JSON", (
 });
 
 // ---- the bridge other agent sites load ----------------------------------------------------
-test("bridge shares only pure reads and leaks no quote or price data", async () => {
+test("bridge shares two pure reads and the request_quote write, and leaks no quote or price data", async () => {
   const { registerActions: bridgeRegister } = await import("../bridge/bridge-actions.js");
   const shared = [];
   await bridgeRegister({ register: (d) => shared.push(d) });
-  assert.deepEqual(shared.map((d) => d.name).sort(), ["estimate_materials", "get_state"]);
-  for (const d of shared) {
-    assert.equal(d.effect, "read");
-    assert.equal(d.availability, "bridge");
-  }
+  assert.deepEqual(shared.map((d) => d.name).sort(), ["estimate_materials", "get_state", "request_quote"]);
+  for (const d of shared) assert.equal(d.availability, "bridge");
+  const reads = shared.filter((d) => d.effect === "read");
+  assert.deepEqual(reads.map((d) => d.name).sort(), ["estimate_materials", "get_state"]);
+  const rq = shared.find((d) => d.name === "request_quote");
+  assert.equal(rq.effect, "write");
+  assert.equal(rq.confirmsInWindow, true);
+  // the agent supplies the job and the area; contact details are never an argument
+  const props = Object.keys(rq.inputSchema.properties);
+  assert.ok(props.includes("location") && props.includes("type"));
+  assert.ok(!props.some((p) => /name|phone|email|whatsapp|contact|client|address/i.test(p)), "contact fields must not be arguments: " + props);
+  assert.equal(rq.inputSchema.additionalProperties, false);
   App.page.newQuote();
   App.page.addExtra({ kind: "labor", description: "SECRET-LINE", qty: 1, unit: "u", unitPrice: 777 });
   App.page.setDetails({ client: "SECRET-CLIENT" });
   App.page.setPrice("paint_gallon", 12345);
-  for (const d of shared) {
+  for (const d of reads) {
     const out = JSON.stringify(await d.execute(d.name === "estimate_materials" ? { type: "painting", areaM2: 20 } : {}));
     assert.doesNotMatch(out, /SECRET|12345|777/);
   }
@@ -375,6 +383,6 @@ test("published files are consistent", async () => {
 test("network instructions carry the anti-duplicate and language rules found in real-model testing", async () => {
   const text = await readFile(new URL("../cotizo.network.json", import.meta.url), "utf8");
   assert.match(text, /Never add a job twice/);
-  assert.match(text, /quote language follows the visitor/);
+  assert.match(text, /Quote language follows the visitor/);
   assert.match(text, /typical, market or estimated prices/);
 });

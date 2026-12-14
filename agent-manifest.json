@@ -13,7 +13,7 @@
         "maintenance"
       ],
       "sample_queries": [
-        "How much plafón PVC, trim and screws do I need for a 4 by 3 m room?",
+        "How much plaf\u00f3n PVC, trim and screws do I need for a 4 by 3 m room?",
         "Add to the quote: kitchen 3 x 4 m PVC ceiling, and paint 40 m2 with two coats and primer. The client is Maria Perez.",
         "Set the PVC panel price to 450 and my labor for this job at 9,000, then show me the total.",
         "Can you send this quote to the client by WhatsApp for me?"
@@ -81,7 +81,9 @@
       "add_extra",
       "set_details",
       "get_quote_text",
-      "save_quote"
+      "save_quote",
+      "open_request",
+      "request_quote"
     ]
   }
 }

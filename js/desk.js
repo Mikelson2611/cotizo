@@ -2,11 +2,13 @@
 // The page's buttons and the assistant's actions call these same methods.
 // Money is kept in integer cents so totals never drift.
 import { JOB_TYPES, DEFAULTS, BASE_ITEMS, assumptionsFor, estimate } from "./estimator.js";
+import { decodeLead, normalizePhone, validEmail, clean, JOB_LABELS } from "./leads.js";
 
 const STORE_KEY = "cotizo.v1";
 const MAX_JOBS = 30;
 const MAX_EXTRAS = 60;
 const MAX_SAVED = 200;
+const MAX_LEADS = 100;
 
 /** In-memory stand-in for localStorage (Node tests, private mode). */
 export class MemoryStorage {
@@ -23,7 +25,7 @@ function toCents(amount) {
 function emptyQuote() {
   return {
     client: "", title: "", currency: "RD$", lang: "es", marginPct: 0, taxPct: 0,
-    validityDays: 15, notes: "", jobs: [], extras: [], nextId: 1,
+    validityDays: 15, notes: "", jobs: [], extras: [], nextId: 1, leadId: null,
   };
 }
 
@@ -37,9 +39,11 @@ export class Desk {
     this.storage = storage || new MemoryStorage();
     this.clock = clock || (() => new Date());
     this.onChange = onChange || (() => {});
-    this.data = { version: 1, prices: {}, overrides: {}, quote: emptyQuote(), saved: [], seq: 0, uiLang: null, profile: { name: "", contact: "" } };
+    this.data = { version: 1, prices: {}, overrides: {}, quote: emptyQuote(), saved: [], seq: 0, uiLang: null, leads: [], profile: { name: "", contact: "", whatsapp: "", email: "", area: "" } };
     this.version = 0;
     this.load();
+    this.data.profile = { name: "", contact: "", whatsapp: "", email: "", area: "", ...(this.data.profile || {}) };
+    if (!Array.isArray(this.data.leads)) this.data.leads = [];
     this.seedPriceBook();
   }
 
@@ -230,10 +234,22 @@ export class Desk {
   }
 
   setProfile(p) {
-    const name = typeof p.name === "string" ? p.name.trim() : "";
-    const contact = typeof p.contact === "string" ? p.contact.trim() : "";
-    if (name.length > 60 || contact.length > 80) return this.refuse("Business name up to 60 characters and contact up to 80.");
-    this.data.profile = { name, contact };
+    const cur = this.data.profile;
+    const name = p.name === undefined ? cur.name : clean(p.name, 60);
+    const contact = p.contact === undefined ? cur.contact : clean(p.contact, 80);
+    const area = p.area === undefined ? cur.area : clean(p.area, 80);
+    let whatsapp = cur.whatsapp;
+    if (p.whatsapp !== undefined) {
+      const raw = clean(p.whatsapp, 30);
+      whatsapp = raw ? normalizePhone(raw) : "";
+      if (raw && !whatsapp) return this.refuse("That WhatsApp number looks wrong. Include the area code.", "whatsapp");
+    }
+    let email = cur.email;
+    if (p.email !== undefined) {
+      email = clean(p.email, 120);
+      if (email && !validEmail(email)) return this.refuse("That e-mail does not look right.", "email");
+    }
+    this.data.profile = { name, contact, whatsapp, email, area };
     this.save();
     return { ok: true };
   }
@@ -391,6 +407,106 @@ export class Desk {
     return { ok: true };
   }
 
+  // ---- requests (Solicitudes) ------------------------------------------------------------
+  // A request reaches this inbox only when the customer hands it off (link or paste), or when it
+  // was made in this same browser. There is no server. See js/leads.js.
+
+  /** The public business card published as storefront.json. Contains no customer or quote data. */
+  storefront() {
+    const p = this.data.profile;
+    return {
+      name: p.name, whatsapp: p.whatsapp, email: p.email, serviceArea: p.area, services: JOB_TYPES,
+      language: this.data.uiLang === "en" ? "en" : "es", acceptsRequestsFrom: ["*"],
+    };
+  }
+
+  receiveLead(lead, source) {
+    if (this.data.leads.some((l) => l.id === lead.id)) return this.refuse("Request " + lead.id + " is already in your inbox.", "id");
+    if (this.data.leads.length >= MAX_LEADS) return this.refuse("The inbox is full (" + MAX_LEADS + "). Delete old requests first.");
+    const entry = { ...JSON.parse(JSON.stringify(lead)), source, status: "new", receivedAt: this.clock().toISOString() };
+    this.data.leads.push(entry);
+    this.save();
+    return { ok: true, id: entry.id, version: this.version };
+  }
+
+  importLeadCode(code, source) {
+    const built = decodeLead(String(code || "").trim().replace(/^.*#lead=/, ""), { overrides: this.data.overrides });
+    if (!built.ok) return built;
+    return this.receiveLead(built.lead, source || "link");
+  }
+
+  findLead(id) { return this.data.leads.find((l) => l.id === id); }
+
+  leadViews() {
+    return this.data.leads.map((l) => {
+      const est = this.estimate(l.job.type, l.job.params);
+      return { id: l.id, status: l.status, source: l.source, receivedAt: l.receivedAt, client: l.client.name, location: l.location,
+        job: est.ok ? JOB_LABELS[l.job.type].en + " - " + est.summary : "(job no longer valid)", jobType: l.job.type, note: l.note, hasWhatsApp: !!l.client.phone, hasEmail: !!l.client.email };
+    });
+  }
+
+  /** Put a request in the quote draft (client, job, notes) so the contractor can price it. */
+  quoteLead(id) {
+    const lead = this.findLead(id);
+    if (!lead) return this.refuse("There is no request " + id + ".", "id");
+    const q = this.quote;
+    if (q.leadId === id) return { ok: true, already: true, version: this.version };
+    if (q.jobs.length + q.extras.length > 0) return this.refuse("The quote in progress is not empty. Save it or start a new quote first.", "quote");
+    const added = this.addJob(lead.job.type, lead.job.params, lead.location);
+    if (!added.ok) return added;
+    const q2 = this.quote;
+    q2.client = lead.client.name;
+    q2.title = "Solicitud " + lead.id;
+    q2.notes = [lead.location, lead.note].filter(Boolean).join(" - ").slice(0, 500);
+    q2.leadId = id;
+    lead.status = "quoting";
+    this.save();
+    return { ok: true, version: this.version };
+  }
+
+  /** Reply links for the client, only when every price is set. The contractor clicks them. */
+  replyLinks(id) {
+    const lead = this.findLead(id);
+    if (!lead) return this.refuse("There is no request " + id + ".", "id");
+    if (this.quote.leadId !== id) return this.refuse("Open this request as a quote first.", "id");
+    const t = this.totals();
+    if (!t.complete) return this.refuse("Prices are missing: " + t.missingPrices.map((k) => (this.data.prices[k] ? this.data.prices[k].name.en : k)).join(", ") + ".", "price");
+    const text = this.quoteText();
+    const out = { ok: true, text, total: this.money(t.totalCents), whatsapp: null, email: null };
+    if (lead.client.phone) out.whatsapp = "https://wa.me/" + lead.client.phone + "?text=" + encodeURIComponent(text);
+    if (lead.client.email) out.email = "mailto:" + lead.client.email + "?subject=" + encodeURIComponent("Cotización " + lead.id) + "&body=" + encodeURIComponent(text);
+    return out;
+  }
+
+  /** One click: open the request as a quote, and when prices exist give the reply links. */
+  priceLead(id) {
+    const opened = this.quoteLead(id);
+    if (!opened.ok) return opened;
+    const t = this.totals();
+    if (!t.complete) {
+      return { ok: true, complete: false, missing: t.missingPrices.map((k) => (this.data.prices[k] ? this.data.prices[k].name.en : k)), message: "Set the missing prices, then press the button again." };
+    }
+    return { ...this.replyLinks(id), complete: true };
+  }
+
+  markLead(id, status) {
+    const lead = this.findLead(id);
+    if (!lead) return this.refuse("There is no request " + id + ".", "id");
+    if (!["new", "quoting", "quoted", "declined"].includes(status)) return this.refuse("status must be new, quoting, quoted or declined.", "status");
+    lead.status = status;
+    this.save();
+    return { ok: true, version: this.version };
+  }
+
+  deleteLead(id) {
+    const i = this.data.leads.findIndex((l) => l.id === id);
+    if (i < 0) return this.refuse("There is no request " + id + ".", "id");
+    this.data.leads.splice(i, 1);
+    if (this.quote.leadId === id) this.quote.leadId = null;
+    this.save();
+    return { ok: true, version: this.version };
+  }
+
   // ---- views ---------------------------------------------------------------------------------
 
   /** Plain-text quote for WhatsApp or e-mail, in the quote's language. */
@@ -440,6 +556,7 @@ export class Desk {
         return { key: k, name: v.name.en, unit: v.unit.en, price: v.price };
       }),
       assumptions: Object.fromEntries(JOB_TYPES.map((jt) => [jt, assumptionsFor(jt, this.data.overrides)])),
+      requests: this.leadViews(),
       saved: this.data.saved.map((s) => ({ number: s.number, date: s.date, client: s.client, title: s.title, total: this.money(s.totalCents, s.currency) })),
     };
   }

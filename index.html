@@ -19,6 +19,34 @@
     <div id="lang-bar" class="langs" role="group" aria-label="Language"></div>
   </header>
   <p id="flash" role="status"></p>
+  <div class="reqwrap">
+    <section class="card" id="requests-card" aria-labelledby="h-req">
+      <h2 id="h-req"><span data-t="reqTitle"></span> <span id="req-count" class="count"></span></h2>
+      <p class="hint" data-t="reqIntro"></p>
+      <div id="req-body"></div>
+      <div id="req-reply" aria-live="polite"></div>
+      <form id="req-import" class="row-inline">
+        <input id="req-code" type="text" autocomplete="off" aria-label="request link or code" data-tph="reqPaste">
+        <button type="submit" data-t="reqAdd"></button>
+      </form>
+      <details id="storefront">
+        <summary data-t="sfTitle"></summary>
+        <p class="hint" data-t="sfIntro"></p>
+        <div class="row2">
+          <label><span data-t="sfName"></span><input id="sf-name" type="text" maxlength="60"></label>
+          <label><span data-t="sfArea"></span><input id="sf-area" type="text" maxlength="80"></label>
+          <label><span data-t="sfWa"></span><input id="sf-wa" type="tel" maxlength="30" autocomplete="off"></label>
+          <label><span data-t="sfMail"></span><input id="sf-mail" type="email" maxlength="120" autocomplete="off"></label>
+        </div>
+        <p id="sf-error" class="error" role="alert"></p>
+        <div class="actions">
+          <button type="button" id="sf-download" data-t="sfDownload"></button>
+          <button type="button" id="sf-link" data-t="sfLink"></button>
+        </div>
+      </details>
+    </section>
+
+  </div>
   <main class="grid">
     <section class="card" id="job-card" aria-labelledby="h-job">
       <h2 id="h-job" data-t="step1"></h2>

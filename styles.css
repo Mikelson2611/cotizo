@@ -146,3 +146,13 @@ body > dialog button { margin-right: 8px; }
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
 }
+
+/* requests inbox */
+.count { background: var(--primary); color:#fff; border-radius:999px; padding:0 8px; font-size:13px; font-weight:600; } .count:empty { display:none; }
+.req { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:8px 0; border-bottom:1px solid var(--line); }
+.req .what { flex:1; min-width:14rem; } .req .what small { display:block; color: var(--muted); }
+.pill { border:1px solid var(--line); border-radius:999px; padding:1px 8px; font-size:12px; color: var(--muted); } .pill.new { border-color: var(--accent); color: var(--accent); } .pill.quoted { border-color: var(--ok); color: var(--ok); }
+.row-inline { display:flex; gap:8px; margin-top:12px; } .row-inline input { flex:1; }
+#req-reply { margin-top:8px; } #req-reply .actions { margin-top:4px; } a.btn { display:inline-block; text-decoration:none; border:1px solid var(--line); border-radius:8px; padding:7px 9px; background: var(--card2); color: var(--fg); } a.btn.primary { background: var(--primary); border-color: var(--primary); color:#fff; font-weight:600; }
+#storefront { margin-top:12px; } #storefront summary { cursor:pointer; color: var(--muted); }
+.reqwrap { margin: 0 0 16px; }

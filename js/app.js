@@ -67,11 +67,15 @@ class View {
     this.renderStatic();
     this.renderJobForm();
     this.render();
+    this.fillStorefront();
+    this.importFromHash();
+    window.addEventListener("hashchange", () => this.importFromHash());
   }
 
   // ---- static texts -----------------------------------------------------------------
   renderStatic() {
     document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = this.t(el.getAttribute("data-t")); });
+    document.querySelectorAll("[data-tph]").forEach((el) => { el.placeholder = this.t(el.getAttribute("data-tph")); });
     const bar = this.$("lang-bar");
     bar.textContent = "";
     for (const l of ["es", "en"]) {
@@ -166,6 +170,102 @@ class View {
     this.renderPrices();
     this.renderAssumptions();
     this.renderSaved();
+    this.renderRequests();
+  }
+
+  // ---- requests inbox (Solicitudes) -------------------------------------------------
+  renderRequests() {
+    const d = this.desk;
+    const box = this.$("req-body");
+    box.textContent = "";
+    const views = d.leadViews().slice().reverse();
+    const open = views.filter((v) => v.status === "new").length;
+    this.$("req-count").textContent = open ? String(open) : "";
+    if (!views.length) box.append(h("p", { class: "empty" }, this.t("reqNone")));
+    for (const v of views) {
+      box.append(h("div", { class: "req", "data-id": v.id },
+        h("span", { class: "pill " + v.status }, this.t("st_" + v.status)),
+        h("span", { class: "what" }, h("strong", {}, v.client), " - " + v.job + " - " + v.location,
+          h("small", {}, v.id + " - " + this.t("src") + ": " + v.source + (v.note ? " - " + v.note : ""))),
+        h("button", { type: "button", class: "primary small", onclick: () => this.priceAndSend(v.id) }, this.t("reqPrice")),
+        h("button", { type: "button", class: "ghost small", onclick: () => this.removeRequest(v.id) }, this.t("reqDel"))));
+    }
+  }
+
+  removeRequest(id) {
+    this.desk.deleteLead(id);
+    if (this.reply && this.reply.id === id) this.showReply(null);
+  }
+
+  priceAndSend(id) {
+    const r = this.desk.priceLead(id);
+    if (!r.ok) { this.flash(r.reason, true); return; }
+    if (!r.complete) {
+      this.flash(this.t("reqMissing") + r.missing.join(", "), true);
+      this.showReply(null);
+      this.$("price-card").scrollIntoView({ block: "center" });
+      return;
+    }
+    this.flash("", false);
+    this.showReply({ id, ...r });
+  }
+
+  /** The reply buttons. The contractor presses them; marking "quote sent" happens on that press. */
+  showReply(r) {
+    this.reply = r;
+    const box = this.$("req-reply");
+    box.textContent = "";
+    if (!r) return;
+    const lead = this.desk.findLead(r.id);
+    const mark = () => this.desk.markLead(r.id, "quoted");
+    const link = (href, label) => h("a", { class: "btn primary", href, target: "_blank", rel: "noopener", onclick: () => setTimeout(mark, 0) }, label);
+    box.append(h("p", { class: "ok" }, this.t("reqReady") + (lead ? lead.client.name : r.id) + ": " + r.total),
+      h("div", { class: "actions" }, r.whatsapp ? link(r.whatsapp, this.t("reqSendWa")) : null, r.email ? link(r.email, this.t("reqSendMail")) : null,
+        h("button", { type: "button", onclick: () => this.doCopy() }, this.t("copy"))));
+    if (!r.whatsapp && !r.email) box.append(h("p", { class: "hint" }, this.t("reqNoChannel")));
+  }
+
+  addRequestFromInput() {
+    const input = this.$("req-code");
+    const res = this.desk.importLeadCode(input.value, "pasted");
+    if (res.ok) input.value = "";
+    this.flash(res.ok ? this.t("reqAdded") + res.id : res.reason, !res.ok);
+  }
+
+  importFromHash() {
+    const m = /^#lead=([A-Za-z0-9_-]+)$/.exec(location.hash);
+    if (!m) return;
+    const res = this.desk.importLeadCode(m[1], "link");
+    this.flash(res.ok ? this.t("reqAdded") + res.id : res.reason, !res.ok);
+    history.replaceState(null, "", location.pathname + location.search);
+    this.$("requests-card").scrollIntoView({ block: "start" });
+  }
+
+  fillStorefront() {
+    const p = this.desk.data.profile;
+    this.$("sf-name").value = p.name;
+    this.$("sf-area").value = p.area;
+    this.$("sf-wa").value = p.whatsapp ? "+" + p.whatsapp : "";
+    this.$("sf-mail").value = p.email;
+  }
+
+  saveStorefront() {
+    const res = this.desk.setProfile({ name: this.$("sf-name").value, area: this.$("sf-area").value, whatsapp: this.$("sf-wa").value, email: this.$("sf-mail").value });
+    this.$("sf-error").textContent = res.ok ? "" : res.reason;
+    if (res.ok) this.fillStorefront();
+  }
+
+  downloadStorefront() {
+    const blob = new Blob([JSON.stringify(this.desk.storefront(), null, 2) + "\n"], { type: "application/json" });
+    const a = h("a", { href: URL.createObjectURL(blob), download: "storefront.json" });
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+
+  async copyAgentAddress() {
+    const url = new URL("cotizo", location.href.replace(/[#?].*$/, "")).href;
+    try { await navigator.clipboard.writeText(url); this.flash(this.t("sfCopied"), false); } catch (e) { this.flash(url, false); }
   }
 
   renderQuote() {
@@ -357,6 +457,10 @@ if (inBrowser) {
     document.getElementById("btn-copy").addEventListener("click", () => App.view.doCopy());
     document.getElementById("btn-wa").addEventListener("click", () => App.view.doWhatsApp());
     document.getElementById("btn-new").addEventListener("click", () => App.page.newQuote());
+    document.getElementById("req-import").addEventListener("submit", (e) => { e.preventDefault(); App.view.addRequestFromInput(); });
+    for (const id of ["sf-name", "sf-area", "sf-wa", "sf-mail"]) document.getElementById(id).addEventListener("change", () => App.view.saveStorefront());
+    document.getElementById("sf-download").addEventListener("click", () => App.view.downloadStorefront());
+    document.getElementById("sf-link").addEventListener("click", () => App.view.copyAgentAddress());
     document.getElementById("btn-export").addEventListener("click", () => App.view.doExport());
     document.getElementById("file-import").addEventListener("change", (e) => App.view.doImport(e.target.files[0]));
   };

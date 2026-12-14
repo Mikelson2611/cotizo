@@ -1,0 +1,17 @@
+{
+  "name": "Cotizo demo storefront (no contractor contact published yet)",
+  "whatsapp": "",
+  "email": "",
+  "serviceArea": "",
+  "services": [
+    "pvc_ceiling",
+    "drywall_ceiling",
+    "painting",
+    "pvc_pipe"
+  ],
+  "language": "es",
+  "acceptsRequestsFrom": [
+    "*"
+  ],
+  "note": "Public business card. A contractor fills name, whatsapp, email and serviceArea in the Solicitudes panel, downloads this file and uploads it next to index.html. It holds no customer or quote data."
+}
