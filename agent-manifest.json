@@ -1,0 +1,87 @@
+{
+  "brand": "Cotizo Assistant",
+  "networks": [
+    {
+      "name": "cotizo",
+      "front_man": "quote_assistant",
+      "hocon": "./cotizo.network.json",
+      "description": "Describe a PVC, ceiling, paint or plumbing job and I will work out the materials and fill the quote with your own prices.",
+      "tags": [
+        "agentified-website",
+        "quotes",
+        "construction",
+        "maintenance"
+      ],
+      "sample_queries": [
+        "How much plafón PVC, trim and screws do I need for a 4 by 3 m room?",
+        "Add to the quote: kitchen 3 x 4 m PVC ceiling, and paint 40 m2 with two coats and primer. The client is Maria Perez.",
+        "Set the PVC panel price to 450 and my labor for this job at 9,000, then show me the total.",
+        "Can you send this quote to the client by WhatsApp for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "cotizo",
+    "front_man": "quote_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2563eb"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "cotizo",
+        "front_man": "quote_assistant",
+        "aliases": [
+          "cotizo",
+          "quote_assistant"
+        ],
+        "url": "cotizo"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_state",
+      "estimate_materials",
+      "add_job",
+      "remove_entry",
+      "set_price",
+      "set_assumption",
+      "add_extra",
+      "set_details",
+      "get_quote_text",
+      "save_quote"
+    ]
+  }
+}

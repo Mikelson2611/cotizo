@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cotizo - quotes for PVC, ceiling, paint and plumbing jobs</title>
+  <meta name="description" content="Cotizo turns measurements into a material list and a priced quote for maintenance trades. An open agentic website: the assistant runs in your browser with your own AI key.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1><span class="logo">▦</span> <span data-t="appName">Cotizo</span></h1>
+      <p class="tag" data-t="tagline"></p>
+    </div>
+    <div id="lang-bar" class="langs" role="group" aria-label="Language"></div>
+  </header>
+  <p id="flash" role="status"></p>
+  <main class="grid">
+    <section class="card" id="job-card" aria-labelledby="h-job">
+      <h2 id="h-job" data-t="step1"></h2>
+      <div id="job-form"></div>
+    </section>
+
+    <section class="card wide" id="quote-card" aria-labelledby="h-quote">
+      <h2 id="h-quote" data-t="step2"></h2>
+      <div id="quote-body"></div>
+      <div id="totals" class="totals" aria-live="polite"></div>
+      <div class="actions">
+        <button type="button" class="primary" id="btn-save" data-t="save"></button>
+        <button type="button" id="btn-print" data-t="print"></button>
+        <button type="button" id="btn-copy" data-t="copy"></button>
+        <button type="button" id="btn-wa" data-t="whatsapp"></button>
+        <button type="button" class="ghost" id="btn-new" data-t="newQuote"></button>
+      </div>
+    </section>
+
+    <section class="card" id="price-card" aria-labelledby="h-price">
+      <h2 id="h-price" data-t="step3"></h2>
+      <div id="price-body"></div>
+    </section>
+
+    <section class="card" id="assump-card" aria-labelledby="h-assump">
+      <h2 id="h-assump" data-t="step4"></h2>
+      <div id="assump-body"></div>
+    </section>
+
+    <section class="card wide" id="saved-card" aria-labelledby="h-saved">
+      <h2 id="h-saved" data-t="step5"></h2>
+      <div id="saved-body"></div>
+      <p class="hint" data-t="localNote"></p>
+      <div class="actions">
+        <button type="button" id="btn-export" data-t="export"></button>
+        <label class="filebtn"><span data-t="import"></span><input id="file-import" type="file" accept="application/json,.json"></label>
+      </div>
+    </section>
+  </main>
+
+  <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+    <h2 id="assistant-heading" data-t="assistantTitle">Ask Cotizo</h2>
+    <p data-t="assistantIntro"></p>
+    <p class="assistant-note" data-t="assistantNote"></p>
+    <p id="assistant-status" role="status" data-t="assistantStatus">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+    <div id="agent-app">
+      <div data-ns-slot="header"></div>
+      <div class="assistant-panels">
+        <div data-ns-slot="chat"></div>
+        <div data-ns-slot="agents"></div>
+      </div>
+      <div data-ns-slot="settings"></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p>Cotizo is an <a href="https://github.com/cognizant-ai-labs/agentic-web">open agentic website</a>:
+      <a href="cotizo.network.json">agent network (JSON)</a> ·
+      <a href="agent-manifest.json">manifest</a> ·
+      <a href="https://github.com/Mikelson2611/cotizo">source (Apache-2.0)</a>.</p>
+  </footer>
+  <div id="print-sheet" aria-hidden="true"></div>
+</body>
+</html>
