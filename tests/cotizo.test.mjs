@@ -371,3 +371,10 @@ test("published files are consistent", async () => {
   const hocon = await readFile(new URL("../cotizo.hocon", import.meta.url), "utf8");
   assert.doesNotMatch(hocon, /TODO|demo_mode/);
 });
+
+test("network instructions carry the anti-duplicate and language rules found in real-model testing", async () => {
+  const text = await readFile(new URL("../cotizo.network.json", import.meta.url), "utf8");
+  assert.match(text, /Never add a job twice/);
+  assert.match(text, /quote language follows the visitor/);
+  assert.match(text, /typical, market or estimated prices/);
+});

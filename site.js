@@ -18,7 +18,7 @@ export class AssistantMount {
   /**
    * The first chat message once the visitor has a key: what the assistant can do here.
    */
-  static GREETING = "Hola. Tell me the job in your own words (for example: kitchen 3 by 4 m, PVC ceiling and two coats of paint on 40 m2) and I will fill the quote. I never invent prices: give me yours.";
+  static GREETING = "Hi! Tell me the job in your own words (for example: kitchen 3 by 4 m, PVC ceiling and two coats of paint on 40 m2) and I will fill the quote. I never invent prices: give me yours.";
 
   /**
    * The confirmation dialog's words for each irreversible action. Name each button after
