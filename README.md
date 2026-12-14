@@ -6,7 +6,7 @@ finishing businesses (PVC and drywall ceilings, painting, PVC plumbing). It is a
 published agent network (JSON), a browser runtime and a chat assistant that runs **in the visitor's
 browser with the visitor's own AI key**. The site pays for no model calls and has no server.
 
-It was built for a real user: a small, unregistered maintenance business that quotes ceiling, PVC,
+It was built for a real user: a small maintenance business that quotes ceiling, PVC,
 painting and plumbing jobs by hand. The page is fully usable **without** the assistant; the assistant
 fills the same forms through the same functions.
 
